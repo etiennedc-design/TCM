@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f6ee"><title>TCM • Les tâches du foyer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23eb3827'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<header><nav>
+<button class="brand" id="homeLink" aria-label="TCM · Accueil" title="Accueil"><span class="circle"></span><span class="tri"></span><span class="square"></span>TCM</button>
+<div class="tools">
+<button id="list" aria-label="Toutes les tâches"><svg viewBox="0 0 24 24"><path d="M8 5h14M8 12h14M8 19h14M2 5h2M2 12h2M2 19h2"/></svg><span>Tâches</span></button>
+<button id="export" aria-label="Exporter ou importer"><svg viewBox="0 0 24 24"><path d="M12 2v13M6 9l6 6 6-6M3 15v6h18v-6"/></svg><span>Exporter</span></button>
+<button id="profile" aria-label="Changer de profil"></button>
+</div></nav></header>
+<main id="welcome">
+<section class="intro">
+<div class="eyebrow">Charge mentale du foyer</div>
+<h1>Les <em>12</em><br> ministères<span>.</span></h1>
+<p id="guide">Choisis un symbole sur la roue ou parcours les 60 tâches dans l’ordre.</p>
+</section>
+<div class="medallion">
+<div id="orbit" role="group" aria-label="Choisir un ministère"></div>
+<button id="hub" aria-label="Voir la liste des tâches">
+<span class="marks" aria-hidden="true"><i></i><i></i><i></i></span>
+<strong id="hubText"></strong><small id="hubLabel"></small>
+</button>
+</div>
+<div class="startArea"><button id="start" class="black">Commencer</button></div>
+</main>
+<main id="survey" hidden>
+<section class="ministry">
+<div id="dial"><div id="wheel"></div><div id="poster" aria-hidden="true"></div></div>
+<div class="category">
+<div id="minNo" class="eyebrow"></div>
+<div class="minNav"><button id="prevMin" aria-label="Ministère précédent"><i class="chev left"></i></button><button id="categoryName"></button><button id="nextMin" aria-label="Ministère suivant"><i class="chev right"></i></button></div>
+</div>
+</section>
+<section class="form">
+<div class="meta"><span class="eyebrow" id="position"></span><div id="meter" aria-hidden="true"></div><button id="done"></button></div>
+<h1 id="question"></h1>
+<div class="attributes"><span id="kind"></span><button id="backHome">Accueil</button></div>
+<div id="shares">
+<div class="row"><h2>Responsabilité</h2><button class="add" id="add"><span>+</span> Personnes</button></div>
+<div id="people"></div>
+</div>
+<div class="field recurrence">
+<div class="row"><label for="freq">Récurrence</label><output id="frequencyText" for="freq"></output></div>
+<div class="steps"><input class="slider" type="range" min="0" max="5" step="1" id="freq" value="0"><div class="pins" aria-hidden="true"></div></div>
+<div class="scale" id="freqLabels"></div>
+</div>
+<div class="field time">
+<div class="row"><label for="time">Temps passé <small id="per"></small></label>
+<div class="unit"><input id="minutes" type="number" inputmode="numeric" min="0" step="5" max="1440" placeholder="—" aria-label="Durée en minutes"> min</div></div>
+<div class="timeRow"><button id="less" aria-label="Retirer 5 minutes">−</button><input class="slider" id="time" type="range" min="0" max="240" step="5" value="0"><button id="more" aria-label="Ajouter 5 minutes">+</button></div>
+<div class="captions"><span>Pas de 5 min</span><button id="unset">Sans durée</button><button id="limit" title="Changer la plage de durée">0 à 4 h</button></div>
+</div>
+<div class="field pain">
+<div class="row"><label for="pain">Pénibilité</label><button id="painValue" aria-label="Effacer la pénibilité"></button></div>
+<div class="steps"><input class="slider" id="pain" type="range" min="1" max="5" step="1" value="1"><div class="pins" aria-hidden="true"></div></div>
+<div class="captions"><span>1 · Très faible</span><span>5 · Très forte</span></div>
+</div>
+<div class="actions"><button id="prev">Précédent</button><button id="next" class="black">Valider et continuer</button></div>
+<div class="saved" role="status" id="status"></div>
+</section>
+</main>
+<dialog id="modal"><div class="top"><h2 id="modalTitle"></h2><button id="close" aria-label="Fermer">×</button></div><div id="body"></div></dialog>
+<div id="toast" role="status"></div>
+<script src="tasks.js"></script><script src="art.js"></script><script src="app.js?v=2"></script>
+</body></html>
