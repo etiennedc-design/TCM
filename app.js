@@ -1,21 +1,33 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const groups=[...new Set(tasks.map(t=>t[0]))],members=['Adulte A','Adulte B','Enfant 1','Enfant 2','Autre'],sheetNames=['Adulte A','Adulte B','Enfant 1','Enfant 2','Tierce personne'];
-const freqs=['Quotidien','Hebdomadaire','Bimensuel','Mensuel','Trimestriel','Annuel'];
-const shortFreq=['Jour','Sem.','2×/mois','Mois','Trim.','An'];
-const canonical=f=>({'Bi mensuel':'Bimensuel','Permanent':'','Exceptionnel':'Annuel'}[f]??f);
-for(const t of tasks)t[3]=canonical(t[3]);
+const groups=[...new Set(tasks.map(t=>t[0]))],members=['Louise','Étienne','Simone','Luc','Autre'],sheetNames=[...members.slice(0,4),'Tierce personne'];
+const freqs=['Permanent','Quotidien','Hebdomadaire','Bimensuel','Mensuel','Trimestriel','Annuel'];
+const shortFreq=['Permanent','Jour','Sem.','2×/mois','Mois','Trim.','An'];
+const canonical=f=>({'Bi mensuel':'Bimensuel','Exceptionnel':'Annuel'}[f]??f);
+
+function applyFrequency(a,f){
+ if(f==='Permanent'){
+  if(a.time!=null)a.previousTime=a.time;
+  a.time=null
+ }else if(a.f==='Permanent'&&a.previousTime!=null){
+  a.time=a.previousTime;
+  delete a.previousTime
+ }
+ a.f=f
+}
 function migrate(s){
- for(const a of Object.values(s.answers)){
-  a.f=canonical(a.f);
+ for(const [i,a] of Object.entries(s.answers)){
+  const f=canonical(a.f)||tasks[i][2];
   if(a.time!==null)a.time=5*Math.round(a.time/5);
+  if(!Number.isInteger(a.previousTime)||a.previousTime<0||a.previousTime>1440||a.previousTime%5)delete a.previousTime;
+  applyFrequency(a,f);
   if(a.pain===0)a.pain=1;
   if(!a.f)a.ok=false
  }
  return s
 }
 const colors=[R,B,Y,'#108364',K],pad=n=>String(n).padStart(2,'0');
-const previous='tcm.mobile.v1.',key='tcm.mobile.v2.',empty=()=>({at:0,people:[0,1],answers:{}}),fresh=i=>({f:tasks[i][3],shares:[50,50,0,0,0],time:null,pain:null,ok:false});
+const previous='tcm.mobile.v1.',key='tcm.mobile.v2.',empty=()=>({at:0,people:[0,1],answers:{}}),fresh=i=>({f:tasks[i][2],shares:[50,50,0,0,0],time:null,pain:null,ok:false});
 let profile=0,local=true,state,answer,index,group,toastTimer;
 function notify(s){clearTimeout(toastTimer);$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').textContent='',3200)}
 let memory=[empty(),empty()];
@@ -25,27 +37,24 @@ function save(edit=false){
  memory[profile]=state;
  try{localStorage.setItem(key+profile,JSON.stringify(state));localStorage.setItem(key+'profile',profile);local=true}catch{local=false}
  if($('survey').hidden)return;
- $('status').innerHTML=local?'<svg viewBox="0 0 24 24"><path d="M3 12l6 6L21 5"/></svg>'+ (state.answers[index]&&!answer.ok?'Brouillon enregistré':'Enregistré')+' sur cet appareil':'Stockage indisponible · exportez avant de quitter';
- progress()
-}
-function progress(){
- const ok=i=>!!state.answers[i]?.ok;
- $('meter').innerHTML=many(60,i=>'<span class="'+(ok(i)?'valid':i===index?'here':'')+'"></span>');
- $('done').textContent=tasks.filter((_,i)=>ok(i)).length+' / 60 validées';
- $('next').textContent=index===59?'Valider et terminer':answer.ok?'Continuer':'Valider et continuer';
+ $('status').hidden=local;
+ $('status').textContent=local?'':'Stockage indisponible · exportez avant de quitter';
+ $('next').textContent=index===59?'Terminer':'Suivant';
 }
 function selectProfile(p){
- profile=p;state=memory[p];$('profile').innerHTML='<span class="avatar">'+members[p].slice(-1)+'</span>'+members[p]+' <i class="chev down"></i>';if($('welcome').hidden)go(state.at);else{save();home()}
+ profile=p;state=memory[p];$('profile').innerHTML='<span class="avatar">'+members[p][0]+'</span>'+members[p]+' <i class="chev down"></i>';if($('welcome').hidden)go(state.at);else{save();home()}
 }
 function go(i,scroll=true){
+ document.body.classList.add('inTask');
  $('welcome').hidden=true;$('survey').hidden=false;
  index=state.at=i;answer=state.answers[i]||fresh(i);group=groups.indexOf(tasks[i][0]);
  $('wheel').innerHTML=wheelArt(group);$('wheel').style.transform='';$('poster').innerHTML='<svg viewBox="0 0 220 220">'+pictures[group]+'</svg>';
- $('categoryName').textContent=groups[group];$('minNo').textContent='Ministère '+pad(group+1)+' / 12';
- $('position').textContent='Tâche '+pad(i+1);
- $('question').textContent=tasks[i][2];$('question').className=tasks[i][2].length>34?'long':'';
- $('kind').textContent=tasks[i][1]?'Veille mentale':'Exécution';
- extended=answer.time>240;frequency();renderPeople();renderTime();renderPain();$('prev').disabled=i===0;save();
+ $('topic').textContent=groups[group];
+ $('mini').innerHTML=$('poster').innerHTML;
+ $('position').textContent=pad(i+1)+' / 60';
+ $('question').textContent=tasks[i][1];$('question').className=tasks[i][1].length>34?'long':'';
+
+ extended=answer.time>240;frequency();renderPeople();renderTime();renderPain();save();
  if(scroll)window.scrollTo(0,0)
 }
 function jump(m){m=(m+12)%12;let i=tasks.findIndex((t,i)=>t[0]===groups[m]&&!state.answers[i]?.ok);go(i<0?tasks.findIndex(t=>t[0]===groups[m]):i)}
@@ -55,18 +64,18 @@ function pins(id,count,selected){
 $('freqLabels').innerHTML=shortFreq.map((f,i)=>'<button data-f="'+i+'" aria-label="'+freqs[i]+'">'+f+'</button>').join('');
 function frequency(){
  const i=freqs.indexOf(answer.f);
- track($('freq'),Math.max(0,i),5,i<0);
- pins('freq',6,i);
- $('frequencyText').textContent=answer.f||'À préciser';
+ track($('freq'),Math.max(0,i),freqs.length-1,i<0);
+ pins('freq',freqs.length,i);
  $('freq').setAttribute('aria-valuetext',answer.f||'À préciser');
- $('per').textContent='par tâche';
  for(const el of $('freqLabels').children){el.classList.toggle('chosen',+el.dataset.f===i);el.setAttribute('aria-pressed',String(+el.dataset.f===i))}
 }
-function chooseFreq(i){answer.f=freqs[i];frequency();save(true)}
+function chooseFreq(i){
+ applyFrequency(answer,freqs[i]);extended=answer.time>240;
+ frequency();renderTime();save(true)
+}
 $('freq').oninput=e=>chooseFreq(+e.target.value);
 for(const el of $('freqLabels').children)el.onclick=()=>chooseFreq(+el.dataset.f);
-$('prevMin').onclick=()=>jump(group-1);$('nextMin').onclick=()=>jump(group+1);
-$('prev').onclick=()=>go(Math.max(index-1,0));
+$('prev').onclick=()=>index===0?home():go(index-1);
 $('next').onclick=()=>{
  if(!answer.f){notify('Choisis une récurrence pour cette tâche.');$('freq').focus();return}
  answer.ok=true;state.answers[index]=answer;save();
@@ -99,31 +108,32 @@ function allocate(i,value,who=state.people,shares=answer.shares){
 const clampTime=n=>Math.min(1440,Math.max(0,5*Math.round(n/5)));
 let extended=false;
 function renderTime(typing=false){
- const n=answer.time;
+ const permanent=answer.f==='Permanent',n=permanent?null:answer.time;
+ $('time').disabled=$('minutes').disabled=permanent;
+ $('duration').classList.toggle('inactive',permanent);
+ $('time').setAttribute('aria-disabled',String(permanent));
  if(n>240)extended=true;
  track($('time'),n??0,extended?1440:240,n===null);
  if(!typing)$('minutes').value=n??'';
  $('time').setAttribute('aria-valuetext',n===null?'Durée non renseignée':n+' minutes');
- $('unset').textContent=n===null?'Sans durée':'Effacer la durée';
- $('limit').textContent=extended?'0 à 24 h':'0 à 4 h';
- $('limit').disabled=n>240;
- $('less').disabled=!n;$('more').disabled=n===1440;
 }
 function renderPain(){
  const n=answer.pain;
  track($('pain'),n??1,5,n===null);$('pain').setAttribute('aria-valuetext',n===null?'Non renseignée':n+' sur 5');
  pins('pain',5,n===null?-1:n-1);
- $('painValue').innerHTML=(n===null?'':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="'+Y+'"/><path d="M8 7v4M16 7v4M7 16Q12 '+(22-(n-1)*3)+' 17 16"/></svg>')+(n??'—')+' / 5';
+ const mood=n===null?'Non renseignée':n+' sur 5';
+ $('painValue').setAttribute('aria-label','Pénibilité · '+mood+(n?' · Effacer':''));
+ $('painValue').title=n?'Effacer la pénibilité':'Pénibilité non renseignée';
+ $('painValue').disabled=n===null;
+ const mouth=n===null?'<path d="M7.5 15h9"/>':'<path d="M7 16Q12 '+(22-(n-1)*3)+' 17 16"/>';
+ $('painValue').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.6" fill="'+(n?Y:'none')+'"/><path d="M8 7v4M16 7v4"/>'+mouth+'</svg>';
 }
-function setTime(n,typing=false){answer.time=n===null?null:clampTime(n);renderTime(typing);save(true)}
+function setTime(n,typing=false){if(answer.f==='Permanent')return;answer.time=n===null?null:clampTime(n);renderTime(typing);save(true)}
 $('time').oninput=e=>setTime(+e.target.value);
 $('minutes').oninput=e=>setTime(e.target.value===''?null:+e.target.value,true);
-$('minutes').onblur=()=>renderTime();
+$('minutes').onblur=()=>{extended=answer.time>240;renderTime()};
+$('minutes').onfocus=e=>e.target.select();
 $('minutes').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-$('unset').onclick=()=>{extended=false;setTime(null)};
-$('limit').onclick=()=>{extended=!extended;renderTime()};
-$('less').onclick=()=>setTime(answer.time-5);
-$('more').onclick=()=>setTime((answer.time??0)+5);
 $('pain').oninput=e=>{answer.pain=+e.target.value;renderPain();save(true)};
 $('painValue').onclick=()=>{answer.pain=null;renderPain();save(true)};
 for(const [id,prop] of [['time','time'],['pain','pain'],['freq','f']]){
@@ -154,7 +164,7 @@ function list(remaining=false){
  const count=tasks.filter((_,i)=>!state.answers[i]?.ok).length;
  show('Les 60 tâches','<p>'+members[profile]+' · '+(60-count)+' tâches validées</p>'+(count?'<button id="resume" class="wide black">Reprendre à la première tâche à remplir</button>':'')+groups.map((name,m)=>{
  const ids=tasks.map((t,i)=>t[0]===name?i:-1).filter(i=>i>=0);
- return '<details '+(m===group&&!remaining?'open':'')+'><summary>'+pad(m+1)+'　'+name+' <small>'+ids.filter(i=>state.answers[i]?.ok).length+' / '+ids.length+'</small></summary>'+ids.map(i=>'<button class="option '+(i===index?'active':'')+'" data-index="'+i+'"><b>'+pad(i+1)+'</b><span>'+tasks[i][2]+'</span>'+(state.answers[i]?.ok?'✓':state.answers[i]?'◐':'')+'</button>').join('')+'</details>'
+ return '<details '+(m===group&&!remaining?'open':'')+'><summary>'+pad(m+1)+'　'+name+' <small>'+ids.filter(i=>state.answers[i]?.ok).length+' / '+ids.length+'</small></summary>'+ids.map(i=>'<button class="option '+(i===index?'active':'')+'" data-index="'+i+'"><b>'+pad(i+1)+'</b><span>'+tasks[i][1]+'</span>'+(state.answers[i]?.ok?'✓':state.answers[i]?'◐':'')+'</button>').join('')+'</details>'
  }).join('')+'<p class="note">◐ Brouillon　 ✓ Validée</p>');
  if(count)$('resume').onclick=()=>{close();go(tasks.findIndex((_,i)=>!state.answers[i]?.ok))};
  document.querySelectorAll('[data-index]').forEach(el=>el.onclick=()=>{close();go(+el.dataset.index)})
@@ -179,24 +189,24 @@ $('wheel').onpointerup=e=>{
 };
 $('wheel').onpointercancel=()=>{drag=null;$('wheel').style.transform=''};
 function cells(i){
- const a=state.answers[i];if(!a)return [tasks[i][3],...Array(8).fill('')];
+ const a=state.answers[i];if(!a)return [tasks[i][2],...Array(8).fill('')];
  const names=sheetNames.map((n,j)=>j).filter(j=>a.shares[j]>0).sort((j,k)=>a.shares[k]-a.shares[j]).map(j=>sheetNames[j]).join(', ');
- return [a.f,names,a.time??'',...a.shares.map(n=>n+'%'),a.pain??'']
+ return [a.f,names,a.f==='Permanent'?'':(a.time??''),...a.shares.map(n=>n+'%'),a.pain??'']
 }
 const columns=['Fréquence','Répartition actuelle','Durée (min)',...sheetNames.map(n=>n+' (%)'),'Pénibilité / 5'];
 const download=(file,content,type)=>{
  const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000)
 };
-const csv=()=> '\ufeff'+[['Ministère','Nature','Tâche',...columns,'État'],...tasks.map((t,i)=>[t[0],t[1]?'Veille mentale':'Exécution répartissable',t[2],...cells(i),state.answers[i]?.ok?'Validée':state.answers[i]?'Brouillon':'À remplir'])].map(row=>row.map(s=>'"'+String(s).replaceAll('"','""')+'"').join(';')).join('\r\n');
+const csv=()=> '\ufeff'+[['Ministère','Tâche',...columns,'État'],...tasks.map((t,i)=>[t[0],t[1],...cells(i),state.answers[i]?.ok?'Validée':state.answers[i]?'Brouillon':'À remplir'])].map(row=>row.map(s=>'"'+String(s).replaceAll('"','""')+'"').join(';')).join('\r\n');
 function exportMenu(complete=false){
  const name=members[profile],filename='TCM-'+sheetNames[profile],count=Object.values(state.answers).filter(a=>a.ok).length;
- show(complete?'Inventaire terminé':'Mes réponses','<p><b>'+name+' · '+count+' / 60 validées</b></p><p>Les réponses restent dans ce navigateur. L’export inclut les brouillons.</p><button class="wide black" id="csv">Télécharger le tableau CSV</button><button class="wide" id="sheets">Copier pour Google Sheets</button><p class="note">Dans une copie de votre onglet, collez en E6. Les colonnes E à G reprennent la fréquence, les noms et la durée. H à L donnent les parts des deux adultes, des deux enfants et du tiers. M indique la pénibilité. Le collage remplace les 60 lignes, y compris les réponses vides.</p><div id="fallback"></div><details><summary>Transférer mes réponses</summary><p>Enregistrez une sauvegarde puis ouvrez-la sur un autre appareil. Pour passer un téléphone à quelqu’un d’autre, changez de profil en haut de la page.</p><button class="wide" id="backup">Sauvegarder en JSON</button><button class="wide" id="load">Importer une sauvegarde</button><input id="file" type="file" accept=".json,application/json" hidden><p id="error" role="alert"></p></details>');
+ show(complete?'Inventaire terminé':'Mes réponses','<p><b>'+name+' · '+count+' / 60 validées</b></p><p>Les réponses restent dans ce navigateur. L’export inclut les brouillons.</p><button class="wide black" id="csv">Télécharger le tableau CSV</button><button class="wide" id="sheets">Copier pour Google Sheets</button><p class="note">Dans une copie de votre onglet, collez en E6. Les colonnes E à G reprennent la fréquence, les noms et la durée. H à L donnent les parts de Louise, Étienne, Simone, Luc et du tiers. M indique la pénibilité. Le collage remplace les 60 lignes, y compris les réponses vides.</p><div id="fallback"></div><details><summary>Transférer mes réponses</summary><p>Enregistrez une sauvegarde puis ouvrez-la sur un autre appareil. Pour passer un téléphone à quelqu’un d’autre, changez de profil en haut de la page.</p><button class="wide" id="backup">Sauvegarder en JSON</button><button class="wide" id="load">Importer une sauvegarde</button><input id="file" type="file" accept=".json,application/json" hidden><p id="error" role="alert"></p></details>');
  $('csv').onclick=()=>download(filename+'.csv',csv(),'text/csv;charset=utf-8');
  $('sheets').onclick=async()=>{
  const txt=tasks.map((_,i)=>cells(i).join('\t')).join('\n');
  try{await navigator.clipboard.writeText(txt);$('sheets').textContent='Copié · à coller en E6'}catch{$('fallback').innerHTML='<p>Copiez la sélection ci-dessous.</p><textarea id="copy" aria-label="Données à copier" readonly></textarea>';$('copy').value=txt;$('copy').focus();$('copy').select()}
  };
- $('backup').onclick=()=>download(filename+'.json',JSON.stringify({version:2,profile,state}),'application/json');
+ $('backup').onclick=()=>download(filename+'.json',JSON.stringify({version:2,profile,state},(k,v)=>k==='previousTime'?undefined:v),'application/json');
  $('load').onclick=()=>$('file').click();
  $('file').onchange=async e=>{
  try{
@@ -222,6 +232,7 @@ function hub(m=-1){
  $('hubLabel').textContent=all?'tâches validées':count+' / '+ids.length;
 }
 function home(){
+ document.body.classList.remove('inTask');
  $('survey').hidden=true;$('welcome').hidden=false;
  const point=(r,d)=>[300+r*Math.sin(d*Math.PI/180),300-r*Math.cos(d*Math.PI/180)];
  const count=Object.values(state.answers).filter(a=>a.ok).length;
@@ -248,5 +259,5 @@ function home(){
 }
 $('start').onclick=()=>tasks.every((_,i)=>state.answers[i]?.ok)?exportMenu(true):go(state.at);
 $('hub').onclick=()=>list();
-$('homeLink').onclick=$('backHome').onclick=home;
+$('homeLink').onclick=home;
 selectProfile(profile);
