@@ -42,9 +42,11 @@ function save(edit=false){
  $('next').textContent=index===59?'Terminer':'Suivant';
 }
 function selectProfile(p){
- profile=p;state=memory[p];$('profile').innerHTML='<span class="avatar">'+members[p][0]+'</span>'+members[p]+' <i class="chev down"></i>';if($('welcome').hidden)go(state.at);else{save();home()}
+ profile=p;state=memory[p];$('profile').innerHTML='<span class="avatar">'+members[p][0]+'</span>'+members[p]+' <i class="chev down"></i>';if(!$('survey').hidden)go(state.at);else{save();home()}
 }
 function go(i,scroll=true){
+ if(!identified)return identify(()=>go(i,scroll));
+ hideReview();
  document.body.classList.add('inTask');
  $('welcome').hidden=true;$('survey').hidden=false;
  index=state.at=i;answer=state.answers[i]||fresh(i);group=groups.indexOf(tasks[i][0]);
@@ -79,7 +81,7 @@ $('prev').onclick=()=>index===0?home():go(index-1);
 $('next').onclick=()=>{
  if(!answer.f){notify('Choisis une récurrence pour cette tâche.');$('freq').focus();return}
  answer.ok=true;state.answers[index]=answer;save();
- if(tasks.every((_,i)=>state.answers[i]?.ok))return exportMenu(true);
+ if(complete(state))return review();
  if(index<59)go(index+1);else list(true)
 };
 function track(el,v,max,blank=false){
@@ -148,7 +150,7 @@ function show(title,html){
 $('close').onclick=close;modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}};
 $('profile').onclick=()=>{
  show('Qui répond ?', '<p>Chaque profil a ses propres réponses sur ce navigateur.</p>'+members.slice(0,2).map((name,i)=>'<button class="option" id="user'+i+'">'+icons(i)+'<span>'+name+'</span>'+Object.values(memory[i].answers).filter(a=>a.ok).length+' / 60 '+(profile===i?'✓':'')+'</button>').join('')+'<p class="note">Les fiches commencent à parts égales. Ajustez les curseurs puis validez. Une valeur laissée vide reste distincte de zéro.</p>');
- for(let i=0;i<2;i++)$('user'+i).onclick=()=>{close();selectProfile(i)}
+ for(let i=0;i<2;i++)$('user'+i).onclick=()=>{close();identified=true;selectProfile(i)}
 };
 $('add').onclick=()=>{
  show('Répartir la responsabilité','<p>Les parts totalisent toujours 100 %. Mettez une part à zéro si la personne ne participe pas.</p>'+members.map((n,i)=>'<button class="option" id="pick'+i+'" '+(i<2?'disabled':'')+'>'+icons(i)+'<span>'+(i===4?'Tierce personne':n)+'</span>'+(state.people.includes(i)?'✓':'+')+'</button>').join('')+'<p class="note">Les personnes ajoutées restent disponibles pour les autres tâches de ce profil.</p><button class="wide black" id="finish">Terminé</button>');
@@ -218,7 +220,7 @@ function exportMenu(complete=false){
  if(!num(+k,59)||String(+k)!==k||!['',...freqs].includes(canonical(a.f))||typeof a.ok!=='boolean'||(a.time!==null&&!num(a.time,1440))||(a.pain!==null&&!num(a.pain,5))||!Array.isArray(a.shares)||a.shares.length!==5||a.shares.some((n,i)=>!num(n,100)||(n&&!s.people.includes(i)))||a.shares.reduce((a,b)=>a+b,0)!==100)throw Error()
  }
  show('Confirmer l’import','<p>Remplacer les réponses locales de '+members[data.profile]+' par cette sauvegarde de '+Object.keys(s.answers).length+' fiches ?</p><button class="wide black" id="confirm">Remplacer les réponses</button><button class="wide" id="cancel">Annuler</button>');
- $('cancel').onclick=close;$('confirm').onclick=()=>{memory[data.profile]=migrate(s);selectProfile(data.profile);close();notify('Sauvegarde importée')}
+ $('cancel').onclick=close;$('confirm').onclick=()=>{memory[data.profile]=migrate(s);identified=true;selectProfile(data.profile);close();if(memory.every(complete))review();else notify('Sauvegarde importée')}
  }catch{$('error').textContent='Fichier invalide. Choisissez une sauvegarde JSON de TCM.'}
  }
 }
@@ -232,12 +234,14 @@ function hub(m=-1){
  $('hubLabel').textContent=all?'tâches validées':count+' / '+ids.length;
 }
 function home(){
+ hideReview();
  document.body.classList.remove('inTask');
  $('survey').hidden=true;$('welcome').hidden=false;
  const point=(r,d)=>[300+r*Math.sin(d*Math.PI/180),300-r*Math.cos(d*Math.PI/180)];
  const count=Object.values(state.answers).filter(a=>a.ok).length;
  const started=Object.keys(state.answers).length>0||state.at>0;
- $('start').textContent=count===60?'Voir mes réponses':started?'Reprendre':'Commencer';
+ $('start').textContent=count===60?'Bilan commun':started?'Reprendre':'Commencer';
+ $('reviewEntry').hidden=count===60;
  $('guide').textContent=count===60?'Les 60 tâches sont validées. Choisis un ministère pour revoir tes réponses.':started?'Choisis un symbole sur la roue ou reprends là où tu en étais.':'Choisis un symbole sur la roue ou parcours les 60 tâches dans l’ordre.';
  const sectors=groups.map((label,i)=>{
    const [x,y]=point(226,30*i),a=30*i-15,b=a+30;
@@ -257,7 +261,314 @@ function home(){
  });
  hub();window.scrollTo(0,0)
 }
-$('start').onclick=()=>tasks.every((_,i)=>state.answers[i]?.ok)?exportMenu(true):go(state.at);
+$('start').onclick=()=>complete(state)?review():go(state.at);
 $('hub').onclick=()=>list();
 $('homeLink').onclick=home;
-selectProfile(profile);
+
+// Bilan partagé. Aucune réponse n'est transmise à un service externe.
+let identified=memory.some(s=>Object.keys(s.answers).length>0);
+const completed=s=>tasks.filter((_,i)=>s.answers[i]?.ok).length;
+const complete=s=>completed(s)===tasks.length;
+const annual=[0,365,52,24,12,4,1];
+const people=members.slice(0,2);
+const ofProfile=p=>(p?'d’':'de ')+people[p];
+const total=xs=>xs.reduce((s,n)=>s+n,0);
+const avg=xs=>xs.length?total(xs)/xs.length:null;
+const dec=x=>x==null?'—':x.toLocaleString('fr-FR',{maximumFractionDigits:1});
+const duration=n=>{
+ if(n==null)return '—';
+ if(n>0&&n<1)return '< 1 min';
+ const t=Math.round(n);
+ return t<60?t+' min':Math.floor(t/60)+' h'+(t%60?' '+pad(t%60):'')
+};
+const shareOf=(a,b)=>a+b>0?Math.round(a*100/(a+b)):null;
+const years=a=>a.f==='Permanent'||a.time==null?null:a.time*annual[freqs.indexOf(a.f)];
+const glyph=m=>'<svg class="bIcon" viewBox="0 0 220 220" aria-hidden="true">'+pictures[m]+'</svg>';
+function identify(callback){
+ show('Qui répond ?',people.map((n,p)=>'<button class="option" data-choice="'+p+'">'+icons(p)+'<span>'+n+'</span></button>').join('')+'<p class="note">Choisis ton prénom pour que vos deux questionnaires puissent être comparés.</p>');
+ document.querySelectorAll('[data-choice]').forEach(btn=>btn.onclick=()=>{
+  identified=true;close();selectProfile(+btn.dataset.choice);callback()
+ })
+}
+
+// Compact, versioned URL fragment. Checksum detects truncated links, not identity.
+function checksum(bytes){
+ let h=2166136261;
+ for(const v of bytes)h=Math.imul(h^v,16777619);
+ return h>>>0
+}
+function encodePair(pair){
+ const bytes=[5,Number(!!pair[0])+2*Number(!!pair[1])];
+ for(const s of pair){
+  if(!s)continue;
+  if(!complete(s))throw Error('incomplete');
+  tasks.forEach((_,i)=>{
+   const a=s.answers[i];
+   let value=freqs.indexOf(a.f);
+   value=value*290+(a.f==='Permanent'||a.time==null?289:a.time/5);
+   value=value*6+(a.pain||0);
+   for(const part of a.shares.slice(0,4))value=value*101+part;
+   for(let j=0;j<6;j++){bytes.push(value%256);value=Math.floor(value/256)}
+  })
+ }
+ const check=checksum(bytes);
+ bytes.push(check>>>24,(check>>>16)&255,(check>>>8)&255,check&255);
+ return btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+}
+function decodePair(token){
+ if(!/^[a-zA-Z0-9_-]{1,1100}$/.test(token))throw Error('format');
+ const bytes=Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')),s=>s.charCodeAt(0));
+ const expected=bytes.splice(-4).reduce((a,b)=>a*256+b,0);
+ const mask=bytes[1];
+ if(bytes[0]!==5||![1,2,3].includes(mask)||bytes.length!==2+tasks.length*6*(mask===3?2:1)||checksum(bytes)!==expected)throw Error('format');
+ let k=2;
+ return [0,1].map(p=>{
+  if(!(mask&(1<<p)))return null;
+  const s=empty();
+  tasks.forEach((_,i)=>{
+   let v=0;
+   for(let j=0;j<6;j++)v+=bytes[k++]*256**j;
+   const take=base=>{const r=v%base;v=Math.floor(v/base);return r};
+   const shares=Array.from({length:4},()=>take(101)).reverse();
+   shares.push(100-total(shares));
+   const pain=take(6)||null,t=take(290),f=freqs[v],time=t===289?null:t*5;
+   if(shares[4]<0||!f||(f==='Permanent'&&time!==null))throw Error('data');
+   shares.forEach((n,j)=>{if(n&&!s.people.includes(j))s.people.push(j)});
+   s.answers[i]={shares,pain,time,f,ok:true}
+  });
+  s.people.sort();return s
+ })
+}
+function makeLink(pair){
+ return location.href.split('#')[0].split('?')[0]+'#tcm5='+encodePair(pair)
+}
+function shareDialog(pair){
+ const together=pair.every(Boolean),sender=pair[0]?0:1;
+ const title=together?'Partager notre bilan':'Transmettre mes réponses';
+ const url=makeLink(pair);
+ show(title,'<p>'+(together?'Ce lien ouvre la comparaison complète sur un autre téléphone.':'Envoie ce lien à '+people[1-sender]+'. Il permet de réunir vos deux questionnaires, même si l’autre est encore en cours.')+'</p><p class="note">Toute personne qui reçoit ce lien peut lire '+(together?'vos deux questionnaires':'tes réponses')+'. Envoie-le uniquement en privé. Après une modification, crée un nouveau lien.</p>'+(navigator.share?'<button class="wide black" id="sendLink">Partager le lien</button>':'')+'<button class="wide '+(navigator.share?'':'black')+'" id="copyLink">Copier le lien</button><div role="status" id="linkInfo"></div><details><summary>Afficher le lien</summary><textarea readonly id="linkText" aria-label="Lien de partage"></textarea></details>');
+ $('linkText').value=url;
+ $('copyLink').onclick=async()=>{
+  try{await navigator.clipboard.writeText(url);$('linkInfo').innerHTML='<p>Lien copié. Colle-le dans votre conversation.</p>'}
+  catch{$('linkText').closest('details').open=true;$('linkText').select();$('linkInfo').innerHTML='<p>Copie le lien sélectionné ci-dessous.</p>'}
+ };
+ if($('sendLink'))$('sendLink').onclick=async()=>{
+  try{await navigator.share({title:'TCM',text:together?'Notre bilan commun':'Mes réponses aux 60 tâches',url})}
+  catch(e){if(e.name!=='AbortError')$('linkInfo').innerHTML='<p>Utilise « Copier le lien » pour le transmettre.</p>'}
+ }
+}
+function receive(){
+ if(!location.hash.startsWith('#tcm5='))return;
+ let pair;
+ try{pair=decodePair(location.hash.slice(6))}
+ catch{show('Lien incomplet','<p>Demande un nouveau lien. Les réponses déjà enregistrées sont intactes.</p>');return}
+ if(pair.every(Boolean)){
+  review(pair);return
+ }
+ const from=pair[0]?0:1,me=1-from,old=Object.keys(memory[from].answers).length;
+ const ready=complete(memory[me]);
+ const collision=old&&(!complete(memory[from])||encodePair(memory.map((s,p)=>p===from?s:null))!==encodePair(pair));
+ show('Réponses '+ofProfile(from),'<p>Ce lien contient les 60 réponses '+ofProfile(from)+'. '+(ready?'Ton questionnaire est terminé. Tu peux consulter votre bilan.':'Tu peux les réunir avec ton questionnaire et répondre à ton rythme.')+'</p>'+
+ (collision?'<p><b>Ce navigateur contient déjà des réponses différentes au nom '+ofProfile(from)+'.</b> '+(ready?'La comparaison sera ouverte en lecture seule.':'Vérifie le profil avant de les remplacer.')+'</p>':'')+
+ '<button class="wide black" id="acceptLink">'+(ready?'Voir le bilan commun':collision?'Remplacer les réponses '+ofProfile(from):'Continuer avec le profil '+people[me])+'</button><button class="wide" id="ignoreLink">Annuler</button>');
+ $('ignoreLink').onclick=()=>{clearLink();close()};
+ $('acceptLink').onclick=()=>{
+  close();
+  if(collision&&ready){const view=pair.slice();view[me]=memory[me];review(view);return}
+  if(!old||collision)memory[from]=pair[from];
+  identified=true;
+  let persisted=true;
+  try{localStorage.setItem(key+from,JSON.stringify(memory[from]))}catch{persisted=false}
+  clearLink();selectProfile(me);
+  if(ready)review();
+  else go(state.at);
+  if(!persisted)notify('Stockage indisponible. Garde le lien reçu.')
+ }
+}
+function clearLink(){
+ if(location.hash.startsWith('#tcm5='))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+}
+function hideReview(){
+ if(!$('review').hidden)clearLink();
+ $('review').hidden=true;document.body.classList.remove('inReview','snapshot')
+}
+function enterReview(){
+ document.body.classList.remove('inTask');document.body.classList.add('inReview');
+ $('welcome').hidden=$('survey').hidden=true;$('review').hidden=false;
+ window.scrollTo(0,0)
+}
+function pending(){
+ const ready=memory.findIndex(complete);
+ const who=ready<0?profile:1-ready;
+ $('review').innerHTML='<div class="waiting"><div class="eyebrow">Les 12 ministères</div><h1>Bilan commun<span>.</span></h1>'+
+ '<p>'+ (ready<0?'Le bilan s’ouvre quand vos deux questionnaires sont réunis sur ce navigateur.':'Le questionnaire '+ofProfile(ready)+' est terminé. Il manque celui '+ofProfile(who)+'.')+'</p>'+
+ memory.map((s,p)=>'<div class="pendingLine"><div class="row"><strong>'+icons(p)+people[p]+'</strong><b>'+completed(s)+' / 60</b></div><div class="rpTrack"><i style="width:'+completed(s)/tasks.length*100+'%;background:'+colors[p]+'"></i></div></div>').join('')+
+ (ready>=0?'<button class="wide black" id="invite">Envoyer les réponses '+ofProfile(ready)+' à '+people[who]+'</button><p class="note">Sur deux téléphones, l’autre ouvre ce lien dans le navigateur où il remplit ses fiches. Le lien du bilan pourra ensuite être partagé en retour.</p>':'')+
+ '<button class="wide '+(ready<0?'black':'')+'" id="continuePair">'+(ready<0?'Continuer le questionnaire':'Répondre ici avec le profil '+people[who])+'</button>'+
+ '<button class="plain" id="importPair">Importer une sauvegarde JSON</button></div>';
+ if(ready>=0)$('invite').onclick=()=>shareDialog(memory.map((s,i)=>i===ready?s:null));
+ $('continuePair').onclick=()=>{
+  const resume=()=>{const s=memory[profile];go(s.answers[s.at]?.ok?tasks.findIndex((_,i)=>!s.answers[i]?.ok):s.at)};
+  if(ready<0&&!identified)return identify(resume);
+  identified=true;selectProfile(who);resume()
+ };
+ $('importPair').onclick=()=>{exportMenu();$('load').closest('details').open=true;$('load').scrollIntoView({block:'center'})}
+}
+
+// Les estimations restent indépendantes jusqu'à la comparaison des résultats.
+function analyse(pair){
+ const rows=tasks.map(([group,name],i)=>{
+  const answers=pair.map(s=>s.answers[i]);
+  const [a,b]=answers;
+  const times=answers.map(years);
+  const gap=total(a.shares.map((n,j)=>Math.abs(n-b.shares[j])))/2;
+  const painGap=a.pain&&b.pain?Math.abs(a.pain-b.pain):null;
+  const weekly=times.every(n=>n!==null)?Math.abs(times[0]-times[1])/52:null;
+  const perm=answers.filter(x=>x.f==='Permanent').length;
+  return {i,group,name,answers,times,gap,painGap,weekly,perm}
+ });
+ function aggregate(subset){
+  const views=pair.map((s,p)=>{
+   const entries=subset.map(r=>r.answers[p]);
+   const timed=entries.filter(a=>years(a)!=null);
+   const ongoing=entries.filter(a=>a.f==='Permanent');
+   const pain=entries.map(a=>a.pain).filter(n=>n!=null);
+   const minutes=members.map((_,j)=>total(timed.map(a=>years(a)*a.shares[j]/100)));
+   const perm=members.map((_,j)=>total(ongoing.map(a=>a.shares[j]/100)));
+   return {minutes,perm,nPerm:ongoing.length,missing:entries.length-ongoing.length-timed.length,nTime:timed.length,nPain:pain.length,pain:avg(pain)}
+  });
+  const merge=field=>members.map((_,j)=>avg(views.map(v=>v[field][j])));
+  const minutes=merge('minutes'),perm=merge('perm');
+  return {views,minutes,perm,rows:subset,adult:minutes[0]+minutes[1],shared:subset.filter(r=>r.perm===2).length,mismatch:subset.filter(r=>r.perm===1).length}
+ }
+ const sectors=groups.map((g,m)=>({...aggregate(rows.filter(r=>r.group===g)),m,name:g}));
+ return {...aggregate(rows),sectors}
+}
+function ribbon(parts){
+ const ratio=shareOf(...parts);
+ if(ratio===null)return '<div class="rpTrack emptyBar" aria-label="Aucune part chiffrée pour les deux adultes"></div>';
+ return '<div class="rpTrack split" aria-label="Louise '+ratio+' %, Étienne '+(100-ratio)+' %"><i style="width:'+ratio+'%"></i></div>'
+}
+function legend(p){
+ return '<span class="byName">'+icons(p)+people[p]+'</span>'
+}
+function splitDisplay(parts,unit){
+ const ratio=shareOf(...parts);
+ return '<div class="splitHead">'+people.map((_,p)=>'<div>'+legend(p)+'<strong>'+(ratio==null?'—':(p?100-ratio:ratio)+'<small> %</small>')+'</strong><span>'+unit(parts[p])+'</span></div>').join('')+'</div>'+ribbon(parts)
+}
+function viewBars(data,field){
+ return '<div class="byView">'+data.views.map((v,p)=>{
+  const values=v[field],pc=shareOf(...values);
+  return '<div><span>Selon '+people[p]+'</span><div class="microBar"><b>'+(pc==null?'—':pc+' %')+'</b>'+ribbon(values)+'<b>'+(pc==null?'—':100-pc+' %')+'</b></div></div>'
+ }).join('')+'</div>'
+}
+const week=n=>duration(n/52);
+function timeSummary(d){
+ const [x,y]=d.minutes,delta=Math.abs(x-y)/52;
+ const miss=d.views.map(v=>v.missing);
+ const coverage=miss.some(Boolean)?'<p class="caution">Durées manquantes hors « Permanent » · Louise '+miss[0]+', Étienne '+miss[1]+'. Les totaux sont partiels.</p>':'';
+ let insight='';
+ if(d.adult>0&&!miss.some(Boolean)){
+  insight=delta<1?'Les temps hebdomadaires estimés sont proches, à moins d’une minute près.':(x>y?'Louise':'Étienne')+' aurait '+duration(delta)+' de plus par semaine, en moyenne sur vos deux estimations.';
+  const ratios=d.views.map(v=>shareOf(...v.minutes));
+  if(ratios.every(n=>n!==null)&&(ratios[0]-50)*(ratios[1]-50)<0)insight+=' Vous n’êtes pas d’accord sur la personne qui y consacre le plus de temps.';
+ }
+ const other=total(d.minutes.slice(2));
+ return '<section class="summaryBlock"><h2>Temps par semaine</h2><p class="rNote">Moyenne des deux estimations pour le couple</p>'+
+ (d.adult>0?splitDisplay(d.minutes,week)+viewBars(d,'minutes')+(insight?'<p class="finding">'+insight+'</p>':''):'<p>Aucune durée positive attribuée au couple. Les responsabilités permanentes restent comptées séparément.</p>')+
+ (other>0?'<p class="rNote">Temps attribué aux autres personnes du foyer ou aux tiers · '+week(other)+' par semaine.</p>':'')+coverage+'</section>'
+}
+function permanentSummary(d){
+ const both=d.shared,either=d.mismatch;
+ return '<section class="summaryBlock"><h2>Responsabilités permanentes</h2>'+
+ (both+either?'<p class="rNote">Classement « Permanent » par vous deux sur '+both+' fiche'+(both===1?'':'s')+', par un seul de vous sur '+either+'.</p>'+
+ (d.perm[0]+d.perm[1]>0?splitDisplay(d.perm,n=>dec(n)+' tâche'+(n>1?'s':''))+viewBars(d,'perm'):'<p>Ces responsabilités sont attribuées à des personnes hors du couple.</p>')+
+ '<p class="rNote">Une tâche permanente partagée à parts égales compte pour 0,5 chacun. Aucune durée ne lui est attribuée.</p>':'<p>Vous n’avez classé aucune tâche comme permanente.</p>')+'</section>'
+}
+function moodSummary(d){
+ const count=d.rows.filter(r=>r.painGap!==null).length;
+ const hard=d.rows.filter(r=>r.answers.every(a=>a.pain>=4));
+ const top=hard.sort((a,b)=>total(b.answers.map(x=>x.pain))-total(a.answers.map(x=>x.pain)))[0];
+ return '<section class="summaryBlock"><h2>Pénibilité ressentie</h2><p class="rNote">Note moyenne donnée par chaque personne</p><div class="feelings">'+d.views.map((v,p)=>'<div>'+legend(p)+'<strong>'+dec(v.pain)+'<small> / 5</small></strong><span>'+v.nPain+' notes sur 60</span></div>').join('')+'</div>'+
+ (top?'<p>Vous avez tous les deux donné au moins 4 sur 5 à '+hard.length+' tâche'+(hard.length>1?'s':'')+', dont « '+top.name+' ».</p>':count?'<p>Aucune des '+count+' tâches notées par vous deux n’atteint 4 sur 5 pour chacun.</p>':'<p>Pas encore de tâche notée par vous deux.</p>')+'</section>'
+}
+function highlight(d){
+ const top=[...d.sectors].sort((a,b)=>b.adult-a.adult)[0];
+ const gap=[...d.rows].sort((a,b)=>b.gap-a.gap)[0];
+ const f=d.rows.filter(r=>r.answers[0].f!==r.answers[1].f).length;
+ const near=d.rows.filter(r=>r.gap<=10).length;
+ const maxDiff=[...d.sectors].sort((a,b)=>Math.abs(b.minutes[0]-b.minutes[1])-Math.abs(a.minutes[0]-a.minutes[1]))[0];
+ const [a,b]=maxDiff.minutes;
+ const biggest=Math.abs(a-b)/52;
+ return '<section class="summaryBlock findings"><h2>À regarder ensemble</h2>'+
+ (d.views.some(v=>v.missing)?'<p class="caution">La comparaison du temps se limite aux durées renseignées. Les totaux sont partiels.</p>':'')+
+ (top.adult>0?'<p><b>'+top.name+'</b> occupe la première place avec '+week(top.adult)+' par semaine à deux, soit '+Math.round(top.adult/d.adult*100)+' % du temps estimé.</p>':'')+
+ (biggest>=1?'<p>Le plus grand écart de temps se situe dans « '+maxDiff.name+' ». D’après la moyenne, '+(a>b?'Louise':'Étienne')+' y consacre '+duration(biggest)+' de plus par semaine.</p>':'')+
+ '<p>Vos répartitions sont proches sur <b>'+near+' tâches sur 60</b> (écart de 10 points au maximum). '+(f?'Vous avez indiqué des fréquences différentes sur '+f+' fiches.':'Vous avez choisi les mêmes fréquences.')+'</p>'+
+ (gap.gap?'<p>L’un des plus grands écarts de répartition concerne <b>« '+gap.name+' »</b> avec '+gap.gap+' points d’écart. Qui anticipe cette tâche, et qui la réalise ?</p>':'')+
+ '<button class="plain" data-open="2">Comparer les réponses</button></section>'
+}
+function method(){
+ return '<details class="method"><summary>Comment lire ces chiffres ?</summary>'+
+ '<p>Pour chaque questionnaire, la durée d’une occurrence est multipliée par la fréquence annuelle et par les parts de responsabilité. Ces parts servent d’approximation du partage du temps réel.</p>'+
+ '<p>Les calculs retiennent 365 jours, 52 semaines, 24 occurrences bimensuelles, 12 mois, 4 trimestres ou une occurrence annuelle. Le temps par semaine est le total annuel divisé par 52.</p>'+
+ '<p>Les grands pourcentages sont calculés sur la moyenne des volumes attribués aux deux adultes. Les parts des enfants et des tiers sont exclues de ce pourcentage. Les barres « Selon » montrent chaque point de vue séparément, Louise à gauche et Étienne à droite.</p>'+
+ '<p>Une durée vide reste inconnue et ne contribue pas au total. Une estimation partielle peut donc modifier fortement la moyenne. Une fiche « Permanent » ne compte que dans les responsabilités permanentes du questionnaire concerné.</p>'+
+ '<p>Chaque note de pénibilité renseignée pèse autant, quelle que soit la fréquence. Les notes vides sont exclues. Temps, responsabilités permanentes et pénibilité sont présentés séparément.</p>'+
+ '<p>L’écart de répartition est la moitié de la somme des différences absolues de parts, toutes personnes comprises. Passer de 70/30 à 40/60 donne 30 points d’écart. Les résultats décrivent vos perceptions.</p></details>'
+}
+function compareRow(r,label=''){
+ const included=members.map((n,j)=>j<2||r.answers.some(a=>a.shares[j]>0)?j:-1).filter(j=>j>=0);
+ function tr(title,values){return '<tr><th scope="row">'+title+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>'}
+ return '<details class="compare"><summary><span>'+r.name+'</span>'+(label?'<b>'+label+'</b>':'')+'</summary><table><thead><tr><th>Selon</th><th>Louise</th><th>Étienne</th></tr></thead><tbody>'+
+ included.map(j=>tr((j===1||j===4?'Part d’':'Part de ')+members[j],r.answers.map(a=>a.shares[j]+' %'))).join('')+
+ tr('Récurrence',r.answers.map(a=>a.f))+tr('Durée par fois',r.answers.map(a=>a.f==='Permanent'?'Sans objet':duration(a.time)))+
+ tr('Pénibilité',r.answers.map(a=>a.pain?a.pain+' / 5':'—'))+'</tbody></table></details>'
+}
+function ministries(d){
+ return '<h2>Les 12 ministères</h2><p class="rNote">Temps hebdomadaire moyen du couple. Ouvre un ministère pour comparer ses tâches.</p><div class="rLegend">'+legend(0)+legend(1)+'</div>'+
+ [...d.sectors].sort((a,b)=>b.adult-a.adult).map(g=>{
+ const n=g.shared+g.mismatch,known=g.views.some(v=>v.nTime);
+ return '<details class="sectorRow"><summary>'+glyph(g.m)+'<span>'+g.name+'<small>'+g.rows.length+' tâches'+(n?' · '+n+' classée'+(n>1?'s':'')+' « Permanent »':'')+'</small></span><b>'+(known?week(g.adult):'—')+'</b></summary>'+
+ '<div class="sectorBody"><div class="row"><b>Louise · '+(known?week(g.minutes[0]):'—')+'</b><b>Étienne · '+(known?week(g.minutes[1]):'—')+'</b></div>'+ribbon(g.minutes)+
+ (n?'<p class="rNote">Tâches permanentes · Louise '+dec(g.perm[0])+' et Étienne '+dec(g.perm[1])+'.</p>':'')+
+ (g.views.some(v=>v.missing)?'<p class="caution">Certaines durées ne sont pas renseignées.</p>':'')+
+ g.rows.map(r=>compareRow(r)).join('')+'</div></details>'
+ }).join('')
+}
+function differences(d,mode=0){
+ const variants=[
+ ['Répartition','gap',n=>n+' pts','Part qu’il faudrait réattribuer pour passer d’une répartition à l’autre.'],
+ ['Temps','weekly',duration,'Écart de durée totale par semaine, toutes personnes comprises. Seules les tâches chiffrées des deux côtés sont comparées.'],
+ ['Pénibilité','painGap',n=>n+' / 5','Écart entre vos deux notes sur une même tâche.'],
+ ['Fréquence','freq',()=>'', 'Tâches pour lesquelles vous avez retenu des fréquences différentes.']
+ ];
+ const [,key,fmt,hint]=variants[mode];
+ const entries=d.rows.map(r=>({r,n:key==='freq'?Number(r.answers[0].f!==r.answers[1].f):r[key]}));
+ const comparable=entries.filter(x=>x.n!=null).length;
+ const diffs=entries.filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+ return '<h2>Vos écarts</h2><div class="filters">'+variants.map(([s],i)=>'<button data-mode="'+i+'" aria-pressed="'+(mode===i)+'">'+s+'</button>').join('')+'</div><p class="rNote">'+hint+'</p>'+(comparable?'<p>Écarts sur <strong>'+diffs.length+' fiche'+(diffs.length===1?'':'s')+' sur '+comparable+'</strong>.</p>':'<p>Aucune réponse comparable pour ce critère.</p>')+
+ diffs.map(({r,n})=>compareRow(r,fmt(n))).join('')+
+ (comparable&&!diffs.length?'<p class="rNote">Aucun écart observé sur les réponses comparables.</p>':'')
+}
+function review(snapshot=null){
+ enterReview();
+ document.body.classList.toggle('snapshot',!!snapshot);
+ const pair=snapshot||memory;
+ if(!pair.every(complete))return pending();
+ const d=analyse(pair);
+ $('review').innerHTML='<div class="reviewTop"><div><div class="eyebrow">Louise &amp; Étienne</div><h1>Bilan commun<span>.</span></h1></div><button id="sharePair" class="black">Partager le bilan</button></div>'+
+ (snapshot?'<p class="rNote">Bilan reçu par lien · Lecture seule. Les réponses de ce téléphone sont inchangées.</p>':'')+
+ '<div class="reportTabs">'+['Synthèse','Ministères','Écarts'].map((l,i)=>'<button data-tab="'+i+'">'+l+'</button>').join('')+'</div><div id="reportBody"></div>'+method()+'<button class="plain" id="returnHome">Retour à l’accueil</button>';
+ function render(t,m=0){
+  $('review').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.tab===t)));
+  $('reportBody').innerHTML=t===0?'<div class="reportGrid">'+timeSummary(d)+permanentSummary(d)+moodSummary(d)+highlight(d)+'</div>':t===1?ministries(d):differences(d,m);
+  $('review').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>render(t,+b.dataset.mode));
+  $('review').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{render(+b.dataset.open);window.scrollTo(0,0)})
+ }
+ $('review').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>render(+b.dataset.tab));
+ $('sharePair').onclick=()=>shareDialog(pair);$('returnHome').onclick=home;render(0)
+}
+$('reviewEntry').onclick=()=>review();
+window.addEventListener('hashchange',()=>{if(modal.open)close();if(location.hash.startsWith('#tcm5='))receive();else if(!$('review').hidden)home()});
+selectProfile(profile);receive();
