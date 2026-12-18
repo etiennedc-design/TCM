@@ -33,3 +33,13 @@ function wheelArt(m){
  return '<path data-m="'+i+'" stroke="'+K+'" stroke-width="2.4" fill="'+(i===m?R:W)+'" d="M'+pt(217,a)+'A217 217 0 0 1 '+pt(217,b)+'L'+pt(158,b)+'A158 158 0 0 0 '+pt(158,a)+'Z"/><text x="'+x+'" y="'+y+'" dy=".35em" text-anchor="middle" '+(i===m?'style="fill:white"':'')+'>'+String(i+1).padStart(2,'0')+'</text>'});
  return '<svg viewBox="0 0 440 440" aria-hidden="true">'+sectors+'</svg>'
 }
+
+// Illustrations du questionnaire de départ
+const householdArt={
+ pet:draw('M26 112V24L86 62H134L194 24V112Z',Y)+bowl(110,110,84,Y)+draw('M26 24L86 62H26Z',R)+draw('M134 62L194 24V62Z',B)+circle(76,106,17,K)+circle(144,106,17,K)+circle(80,102,5,W)+circle(148,102,5,W)+draw('M95 132H125L110 149Z',R)+box(5,139,70,4,K)+box(12,154,65,4,K)+box(145,139,70,4,K)+box(143,154,65,4,K),
+ car:circle(160,64,43,Y)+draw('M28 117L65 56H140L180 117Z',B)+draw('M48 109L74 67H95V109ZM106 109V67H133L159 109Z',W)+box(9,112,202,52,R)+box(193,118,18,14,Y)+[58,164].map(x=>circle(x,161,29,K)+circle(x,161,12,W)).join(''),
+ garden:circle(166,48,38,Y)+box(67,90,14,100,K)+circle(74,76,58,B)+draw('M111 190A77 77 0 0 1 188 113V190Z',R)+box(12,184,196,10,K)+many(6,i=>box(13+i*19,150,9,34,Y)),
+ baby:circle(165,168,26,K)+circle(58,168,26,K)+circle(165,168,10,W)+circle(58,168,10,W)+bowl(110,83,91,R)+draw('M19 78A84 84 0 0 1 103  8V78Z',Y)+box(19,79,182,12,K)+circle(147,57,23,B),
+ dish:box(34,12,152,196,B)+box(34,12,152,34,Y)+circle(55,29,8,K)+box(120,25,48,7,K)+many(4,i=>circle(90+i*18,123,46,W)+circle(90+i*18,123,40,i===3?R:K))+box(43,155,134,8,K),
+ host:box(39,81,143,115,Y)+draw('M9 96L110 7L211 96Z',R)+box(44,125,133,18,K)+circle(75,134,40,B)+circle(75,134,17,W)+box(135,135,13,28,K)+box(164,135,13,28,K)
+};

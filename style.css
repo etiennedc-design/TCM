@@ -331,3 +331,159 @@ small{font-size:.8125rem}.add{font-size:.875rem}dialog{padding:0 16px 18px}
  .reportTabs button{font-size:.9rem}
  .microBar{margin-top:4px}
 }
+
+/* Inventaire */
+#deck{display:flex;flex-direction:column;justify-content:space-between;width:min(88%,960px);min-height:min(780px,calc(100svh - 72px));margin:0 auto;padding:clamp(20px,4svh,48px) 0 max(12px,env(safe-area-inset-bottom))}
+.deckTop{width:100%;margin:auto auto 0}
+.deckTop .row{font-size:1.04rem;letter-spacing:-.02em}
+.deckTop .row span{font-size:.94rem;font-variant-numeric:tabular-nums}
+.deckRail{height:6px;background:#d9d7ce;margin:14px 0 0}
+.deckRail i{height:100%;display:block;background:var(--blue)}
+#playing{flex:1;display:grid;grid-template-columns:37% 56%;justify-content:space-between;align-items:center;padding:36px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.cardArt{width:96%;height:auto;aspect-ratio:1;animation:pickIn .22s ease-out}
+.cardArt svg{height:100%;width:100%;stroke:none}
+.cardCopy .eyebrow,.recap .eyebrow{display:block;color:var(--blue);font-size:.88rem;text-transform:uppercase;letter-spacing:.085em;font-weight:700}
+.cardCopy h1,.recap h1{font-size:clamp(2.4rem,4.55vw,4.25rem);line-height:1.04;letter-spacing:-.058em;text-wrap:balance;margin:16px 0}
+.cardCopy h1.long{font-size:clamp(2.05rem,3.8vw,3.45rem)}
+.belongs{margin:18px 0 0;font-size:1.15rem}
+.cardControls{width:56%;margin-left:auto;text-align:center}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.choices button{min-height:70px;font-size:1.4rem;letter-spacing:-.035em;border:2px solid var(--ink);gap:14px;transition:transform .12s}
+.choices button:active{transform:scale(.94)}
+.choices span{font-size:1.45em;line-height:1;font-weight:400;color:var(--red)}
+#vote1{background:var(--blue);border-color:var(--blue);color:white}
+#vote1 span{color:white;font-size:1.14em}
+.choices [aria-pressed=true]{box-shadow:0 6px var(--gold)}
+#backCard{min-height:48px;margin-top:8px;font-size:.95rem}
+.recap{width:min(100%,520px);margin:auto}
+.recap h1 span{color:var(--red)}
+.recap p{font-size:1.1rem}
+.recap .plain{width:100%}
+#storeWarning{position:sticky;bottom:0;background:var(--gold);padding:10px;text-align:center}
+@keyframes pickIn{from{transform:scale(.9) rotate(-8deg)}to{transform:none}}
+#mental{border-top:1px solid var(--line);padding:6px 0 14px}
+#mental h2{font-size:1.1rem}
+#mental .row{min-height:36px}
+.quickMind,.phaseBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.phaseBtns{grid-template-columns:repeat(5,1fr);gap:3px}
+.quickMind button,.phaseBtns button{border:1px solid #bbb9b0;min-height:42px;font-size:.95rem;letter-spacing:-.02em}
+.phaseBtns button{font-size:.9rem}
+.quickMind button[aria-pressed=true],.phaseBtns button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+:is(.quickMind,.phaseBtns) :is([data-score="1"],[data-mental="1"])[aria-pressed=true]{background:#c82918;border-color:#c82918}
+:is(.quickMind,.phaseBtns) :is([data-score="3"],[data-mental="3"])[aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+:is(.quickMind,.phaseBtns) :is([data-score="2"],[data-mental="2"])[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.phase{margin:16px 0}
+.phase p{margin:3px 0 8px;font-size:.94rem}
+.phaseStat summary b{margin-left:auto;white-space:nowrap;letter-spacing:-.04em}
+.phaseStat .rpTrack{height:9px}
+
+#review .filters button:first-child{grid-column:1/-1}
+@media(max-width:760px){
+ #deck{min-height:calc(100svh - 56px);max-width:520px;padding-top:clamp(15px,3.5svh,32px)}
+ #playing{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:clamp(18px,4svh,36px);padding:22px 0}
+ .cardArt{width:min(49vw,24svh,210px)}
+ .cardCopy{width:100%;min-height:clamp(166px,28svh,250px)}
+ .cardCopy h1{font-size:clamp(2.05rem,9.5vw,3rem);margin:14px 0 0}
+ .cardCopy h1.long{font-size:clamp(1.7rem,7.8vw,2.4rem)}
+ .cardCopy .eyebrow{font-size:.82rem}
+ .belongs{font-size:1rem;margin-top:16px}
+ .cardControls{width:100%}
+ .choices button{min-height:60px;font-size:1.25rem}
+ #mental{padding:1px 0 10px}
+ .quickMind button{font-size:.9rem}
+ #question{margin-bottom:16px}
+ #survey .field{padding:10px 0 6px}
+ #survey .recurrence{padding-bottom:10px}
+ #survey .pain{padding-top:4px}
+ #survey #shares{padding-bottom:4px}
+ .phaseBtns button{font-size:.86rem}
+ dialog:has(.phase){padding:0 12px 14px;max-height:94dvh}
+ .phase{margin:12px 0}
+}
+@media(max-width:370px){
+ .phaseBtns{grid-template-columns:repeat(3,1fr)}
+ .phaseBtns button:nth-child(4){grid-column:span 2}
+ .quickMind{gap:2px}
+ .quickMind button{font-size:.86rem}
+ .choices{gap:10px}
+}
+@media(prefers-reduced-motion:reduce){.cardArt{animation:none}.choices button{transition:none}}
+.recap .plain{min-height:44px;font-size:.95rem;margin-top:3px}
+.recap #editPicks{text-decoration:underline;text-underline-offset:4px;margin-top:12px}
+.phaseStat summary{gap:9px}
+.phaseStat summary span{flex:0 0 4.7rem}
+.phaseStat summary .rpTrack{flex:1;display:flex;margin:0;height:9px}
+.phaseStat summary b{font-size:.92rem;min-width:76px;text-align:right}
+
+@media(min-width:350px) and (max-width:760px){
+ dialog:has(.phase){width:98vw;padding:0 8px 12px}
+ .phaseBtns{grid-template-columns:1.04fr 1.02fr 1.09fr .95fr .72fr;gap:2px}
+ .phaseBtns button:nth-child(4){grid-column:auto}
+}
+/* Tri et attribution des quatre étapes */
+#editHome{min-height:44px;font-size:.95rem;margin:6px auto 0;text-decoration:underline;text-underline-offset:4px;display:flex}
+#deck{overflow-x:clip;padding-inline:1px}
+.deckTop .row b{display:flex;gap:9px;align-items:center}
+.stepShape{height:13px;width:13px;margin:0}
+.deckTop .counter{margin-left:auto;margin-right:20px;color:var(--blue);font-size:.9rem;font-weight:600}
+.underVote{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.underVote #backCard{margin:0}
+.hint{font-size:.86rem;color:#615f57}
+#playing[data-toward=yes]+.cardControls #vote1,#playing[data-toward=no]+.cardControls #vote0{box-shadow:0 6px var(--gold);transform:translateY(-4px)}
+#byStep{min-height:38px;font-size:.9rem;color:var(--blue);padding-right:4px}
+#byStep .chev{width:7px;height:7px}
+.phaseStrip{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:2px 0 7px}
+.phaseStrip button{border-top:3px solid #bcbab2;display:grid;justify-items:center;gap:3px;padding:7px 0;letter-spacing:-.02em;font-size:.92rem;background:#efede4}
+.phaseStrip b{font-size:.89rem}
+.phaseStrip [data-who="0"] b{font-weight:400;color:#514f49}
+.phaseStrip [data-who="1"]{border-color:var(--red)}
+.phaseStrip [data-who="2"]{border-color:var(--gold)}
+.phaseStrip [data-who="3"]{border-color:var(--blue)}
+.phaseStrip [data-who="4"],.phaseStrip [data-who="5"]{border-color:var(--ink)}
+.quickMind{grid-template-columns: .72fr repeat(3,1fr);align-items:center}
+.quickMind span{font-size:.93rem;font-weight:bold}
+.currentPhase strong{color:var(--blue)}
+.currentPhase strong:before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--blue);margin-right:7px}
+.solo{margin-top:30px}
+.soloRow{display:grid;grid-template-columns:5.7rem 1fr 6rem;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:.95rem;min-height:46px}
+.soloRow b{text-align:right}
+.soloRow .rpTrack{height:10px;margin:0}
+.phaseStat summary span{flex-basis:5.4rem}
+@media(min-width:761px){
+ #editHome{margin-left:0;justify-content:flex-start}
+ #survey{margin-top:clamp(12px,3vh,36px)}
+ #question{margin-bottom:20px}
+ #survey .field{padding:9px 0}
+}
+@media(max-width:760px){
+ #playing{gap:clamp(12px,3svh,30px);padding:16px 0}
+ .phaseStrip{gap:3px}
+ .phaseStrip button{font-size:clamp(.75rem,3.55vw,.9rem);padding:6px 0}
+ .phaseStrip b{font-size:.8rem}
+ .deckTop .counter{margin-right:13px;font-size:.8rem}
+ .deckTop .row{font-size:.96rem}
+ #deck .row span{font-size:.84rem}
+ #survey .field{padding-block:5px}
+ #mental{padding-bottom:7px}
+ #question{margin:6px 0 14px}
+ .quickMind button{min-height:40px}
+ .phaseStat summary{gap:6px}
+}
+@media(max-width:360px){
+ .phaseStrip button{letter-spacing:-.04em}
+ .deckTop .row b{font-size:.87rem;gap:4px}
+ #deck .row span{font-size:.77rem}
+ .soloRow{gap:6px;grid-template-columns:5rem 1fr 5.4rem;font-size:.85rem}
+}
+@media(max-width:760px) and (max-height:720px){
+ #deck{padding:12px 0 2px}
+ .cardArt{width:min(39vw,21svh)}
+ .cardCopy h1{font-size:clamp(1.7rem,8vw,2.4rem)}
+ .cardCopy h1.long{font-size:clamp(1.4rem,6.6vw,2rem)}
+ .cardCopy{min-height:155px}
+ .underVote{margin:0}
+ .choices button{min-height:52px}
+}
+.solo{margin-bottom:20px}
+.phase{scroll-margin-top:88px}
+.quickMind span{white-space:nowrap}
